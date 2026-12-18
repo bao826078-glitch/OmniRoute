@@ -33,8 +33,9 @@ jobs:
               echo -n 'node version: ' && node -v &&
               echo -n 'alpine version: ' && cat /etc/alpine-release &&
 
-              echo '=== 3. Cai dat dependencies va build ===' &&
-              npm_config_build_from_source=true npm install &&
+              echo '=== 3. Go bun (khong ho tro arm 32-bit) va cai dat dependencies (--force) ===' &&
+              npm pkg delete dependencies.bun devDependencies.bun optionalDependencies.bun || true &&
+              npm_config_build_from_source=true npm install --force --no-audit --no-fund &&
               npm run build &&
 
               echo '=== 4. Kiem tra file binary better-sqlite3 ===' &&
@@ -42,7 +43,7 @@ jobs:
               node -e \"const DB = require('better-sqlite3'); console.log('SQLite OK:', new DB(':memory:').prepare('SELECT 1 as ok').get());\" &&
 
               echo '=== 5. Don dep goi dev cho nhe file ===' &&
-              npm prune --omit=dev &&
+              npm prune --omit=dev --force &&
 
               echo '=== 6. Dong goi thanh pham ===' &&
               tar --exclude='./omniroute-armv8l.tar.gz' \
