@@ -1,0 +1,59 @@
+name: Build OmniRoute Bundle (Alpine Latest - armv8l)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build bundle in latest Alpine (linux/arm/v7)
+        run: |
+          docker run --rm --platform linux/arm/v7 \
+            -v "$PWD":/app \
+            -w /app \
+            node:22-alpine sh -e -c "
+              echo '=== 1. Cap nhat va cai bo cong cu build + tool kiem tra ===' &&
+              apk update &&
+              apk add --no-cache python3 make g++ gcc musl-dev linux-headers file &&
+
+              echo '=== 2. Kiem tra phien ban va DUNG CPU chua ===' &&
+              echo -n 'uname -m: ' && uname -m &&
+              echo -n 'apk arch: ' && apk --print-arch &&
+              echo -n 'node arch: ' && node -p 'process.arch' &&
+              echo -n 'node version: ' && node -v &&
+              echo -n 'alpine version: ' && cat /etc/alpine-release &&
+
+              echo '=== 3. Cai dat dependencies va build ===' &&
+              npm_config_build_from_source=true npm install &&
+              npm run build &&
+
+              echo '=== 4. Kiem tra file binary better-sqlite3 ===' &&
+              file node_modules/better-sqlite3/build/Release/better_sqlite3.node &&
+              node -e \"const DB = require('better-sqlite3'); console.log('SQLite OK:', new DB(':memory:').prepare('SELECT 1 as ok').get());\" &&
+
+              echo '=== 5. Don dep goi dev cho nhe file ===' &&
+              npm prune --omit=dev &&
+
+              echo '=== 6. Dong goi thanh pham ===' &&
+              tar --exclude='./omniroute-armv8l.tar.gz' \
+                  --exclude='./.git' \
+                  --exclude='./.github' \
+                  -czf /app/omniroute-armv8l.tar.gz .
+            "
+
+      - name: Upload built artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: omniroute-armv8l-bundle
+          path: omniroute-armv8l.tar.gz
+          retention-days: 7
